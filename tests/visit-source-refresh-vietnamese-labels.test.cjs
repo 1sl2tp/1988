@@ -40,11 +40,11 @@ test('source tabs use text-only Vietnamese labels with an accessible name',()=>{
   assert.match(html,/data-source-tab/);
   assert(!html.includes('translateVideoTitlesOnClient'),'original YouTube video titles remain authoritative');
 });
-test('switching categories after one accepted visit does not issue duplicate refresh POSTs',()=>{
+test('switching categories reads packages without refresh POSTs',()=>{
   const start=html.indexOf('  async function showPackageScope(');
   const end=html.indexOf('  let packageSyncRunning=',start);
   const scope=html.slice(start,end);
-  assert.match(scope,/wake:!acceptedVisitSignature&&!dailyContentWakePending/);
+  assert.match(scope,/checkPackagesOnDemand\(\[scope\],\{wake:false\}\)/);
   assert.match(html,/async function checkPackagesOnDemand\(scopes=\[\],\{wake=true\}=\{\}\)/);
   assert.match(html,/if\(wake&&due\.length\)/);
   assert.match(scope,/void checkPackagesOnDemand\(\[scope\],\{/);
