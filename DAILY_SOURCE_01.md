@@ -22,3 +22,10 @@ Pure daily-source-policy.mjs consumes canonical effective membership (selected m
 
 ## Scope of this draft
 Only pure planning helper, fixture test and this implementation contract. No actual job, database migration, production function, HTML/SW change, source mutation or cost change.
+
+## E2 continuation — 2026-11-30
+
+- Verify 1988 run 46424836181 for 65728a00: SUCCESS. Connector still sees CHAT only; 1988 denied.
+- Added drafts/daily-source-01/atomic-queue.sql and atomic-queue.fixture.sql, deliberately outside migrations. They define immutable day membership, unique channel per day, serialized bounded claims, token ACK, terminal ambiguous/failed status and readiness counts. Public/anon/authenticated privileges revoked; service-role only. No actual DDL/cron executed. PostgreSQL binary unavailable in current environment; SQL fixture NOT run. CI success on old head does not certify E2.
+- Pending: verify real source selection rules and DB role/schema, execute fixture + multi-session races in isolated Postgres, combine claim token with shared refresh lease and durable cache write, prevent stale writes and fence package publication, implement bounded queue continuation and recovery without browser, explicit retention and resource budget, scheduler secure Vault credential, remove browser wake only after verified production. Do not activate cron or merge yet.
+- Cron target: 05:00 Asia/Ho_Chi_Minh (0 22 * * * if UTC); use one Supabase owner. Documentation https://supabase.com/docs/guides/functions/schedule-functions. No scheduler SQL activation until auth and existing queue topology verified.
