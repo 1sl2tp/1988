@@ -1,3 +1,5 @@
+> **2026-11-30 — approved clock-only change (candidate):** replace first-visible-visit normal feed wake with exactly one GitHub Actions clock wake at 05:00 VN to the same existing public refresh API. GitHub is a trigger only, not a crawler or data owner. No new Supabase cron/schema/service, LIVE remains demand-only. Browser normal startup/focus/tab reads manifest/cache only. This does not prove deployed backend day-gate or all queued packages complete; validate actual scheduled run and manifest before claiming success.
+
 # 1988 — QUY TẮC CHỐNG PHÌNH EGRESS / LOG / DATA
 
 > **CURRENT RUNTIME OVERRIDE — 2026-10-05**
