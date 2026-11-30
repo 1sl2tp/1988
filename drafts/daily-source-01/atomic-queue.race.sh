@@ -57,3 +57,9 @@ grep -qi 'permission denied' "$tmp/anon.out"; echo 'PASS anon claim rejected'
 if p -c "set role service_role; select public.yt1988_daily_seed('$d',jsonb_build_object('live','[]'::jsonb))" >"$tmp/live.out" 2>&1; then echo 'FAIL LIVE seed allowed'; exit 1; fi
 grep -q 'invalid_daily_scope' "$tmp/live.out"; echo 'PASS LIVE rejected'
 echo 'DAILY-SOURCE-01 isolated PostgreSQL checks complete'
+
+# E4: transactional cache bridge against a modeled canonical schema.
+p < drafts/daily-source-01/cache-schema.fixture.sql
+p < drafts/daily-source-01/cache-commit.sql
+p < drafts/daily-source-01/cache-commit.fixture.sql
+echo 'DAILY-SOURCE-01 E4 cache commit fixtures complete'
