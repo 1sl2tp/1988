@@ -6093,15 +6093,10 @@ html,body,main,.rows,.rows > *,.sourcebar,.source-scroll,
     feedMetas=startupVisibleMetas(scope,baseMetas);
     renderSampleContent();
 
-    // First app entry delegates the wake to the one daily batch after the
-    // server's tab list is known. Ordinary later tab clicks retain on-demand.
+    // Scheduled normal content is read-only from the browser.
     setTimeout(()=>{
       if(startupDailyWakePending&&scope===STARTUP_SCOPE)return;
-      // Once the opening's batch is accepted, tab clicks only read the
-      // compact package manifest; they never queue a second upstream crawl.
-      void checkPackagesOnDemand([scope],{
-        wake:!acceptedVisitSignature&&!dailyContentWakePending
-      });
+      void checkPackagesOnDemand([scope],{wake:false});
     },0);
     return feedMetas;
   }
@@ -6168,16 +6163,8 @@ html,body,main,.rows,.rows > *,.sourcebar,.source-scroll,
   const PACKAGE_DEMAND_MIN_GAP_MS=15_000;
   const LIVE_ACTIVE_CHECK_MS=60_000;
   const PACKAGE_WAKE_CACHE_KEY="1988-package-wake-at-v1";
-  // One accepted wake per Vietnamese calendar day and enabled source scope.
-  // Across devices the backend owns the final daily lease/dedup. A browser
-  // uses localStorage only to skip duplicate POSTs, never to suppress manifest
-  // checks or assume that the server has already finished its new package.
-  const DAILY_CONTENT_WAKE_KEY="1988-visit-content-request-v3";
-  let acceptedVisitSignature="";
+  // Startup guard remains for cache and avatar hydration; no daily browser wake.
   let startupDailyWakePending=true;
-  let dailyContentRows=[];
-  let dailyContentWakePending=null;
-  let lastDailyContentWakeAttemptAt=0;
   let packageDemandPending=null;
   let lastPackageDemandAt=0;
   let packageWakeAtByScope=(()=>{
@@ -6234,92 +6221,6 @@ html,body,main,.rows,.rows > *,.sourcebar,.source-scroll,
     }
   }
 
-  function dailyVietnamKey(now=Date.now()){
-    const parts=new Intl.DateTimeFormat("en-GB",{
-      timeZone:"Asia/Ho_Chi_Minh",year:"numeric",month:"2-digit",day:"2-digit"
-    }).formatToParts(new Date(now));
-    const value=Object.fromEntries(parts.map(part=>[part.type,part.value]));
-    return value.year+"-"+value.month+"-"+value.day;
-  }
-
-  function dailyContentScopes(rows=[]){
-    // Use the current server-provided tab list. LIVE must remain demand-only.
-    return [...new Set((Array.isArray(rows)?rows:[])
-      .map(row=>String(row?.key||"").trim())
-      .filter(scope=>scope==="latest"||scope==="week"||/^hash_[a-z0-9]+$/.test(scope))
-    )];
-  }
-
-  async function wakeDailyContentOnVisibleVisit(rows=[]){
-    if(document.hidden||navigator.onLine===false)return false;
-    const scopes=dailyContentScopes(rows);
-    // Do not block every source when a default scope is temporarily absent
-    // from the server roster. Refresh exactly the enabled non-LIVE scopes.
-    if(!scopes.length)return false;
-    const signature=scopes.slice().sort().join("|");
-    const day=dailyVietnamKey();
-    const visitIdentity=day+"|"+signature;
-    if(acceptedVisitSignature===visitIdentity)return true;
-    if(dailyContentWakePending)return dailyContentWakePending;
-    let prior={};
-    try{prior=JSON.parse(localStorage.getItem(DAILY_CONTENT_WAKE_KEY)||"{}")||{};}
-    catch{}
-    const done=prior?.date===day&&prior?.status==="accepted"
-      ?new Set(Array.isArray(prior.scopes)?prior.scopes:[]):new Set();
-    const due=scopes.filter(scope=>!done.has(scope));
-    if(!due.length){
-      // This visit still checks the package manifest; only the server-owned
-      // crawl/wake is suppressed for a previously accepted Vietnam day.
-      acceptedVisitSignature=visitIdentity;
-      return true;
-    }
-    // Failed, offline, or lease-busy visits may retry on a later foreground
-    // visit, but never spin/retry/poll in the background.
-    const now=Date.now();
-    if(now-lastDailyContentWakeAttemptAt<2*60_000)return false;
-    lastDailyContentWakeAttemptAt=now;
-    dailyContentWakePending=(async()=>{
-      try{
-        const response=await fetch(PACKAGE_REFRESH_URL,{
-          method:"POST",cache:"no-store",
-          headers:{"content-type":"application/json"},
-          body:JSON.stringify({scopes:due,client_check:true,daily_open:true})
-        });
-        if(!response.ok)return false;
-        const result=await response.json();
-        if(result?.ok!==true)return false;
-        // A busy lease did NOT queue these scopes, so do not mark accepted.
-        if(result?.reason==="refresh_already_running")return false;
-        if(result?.skipped===true&&result?.reason!=="not_due")return false;
-        // Server may return "refresh_queued" because another source is
-        // running. This is durable queue acknowledgement, not completion.
-        acceptedVisitSignature=visitIdentity;
-        try{
-          localStorage.setItem(DAILY_CONTENT_WAKE_KEY,JSON.stringify({
-            date:day,scopes:[...new Set([...done,...due])],
-            status:"accepted",at:Date.now(),
-            queued:result?.reason==="refresh_queued"
-          }));
-        }catch{}
-        // Check the visible package once after the session's single batch
-        // request. Do not issue another POST or fetch unopened tab payloads.
-        if(!document.hidden&&activePackageScope!=="live"){
-          void loadPackageManifest().then(()=>{
-            if(!document.hidden&&activePackageScope!=="live"){
-              return syncPreparedPackages([activePackageScope]);
-            }
-          }).catch(()=>{});
-        }
-        return true;
-      }catch(_){
-        return false;
-      }finally{
-        dailyContentWakePending=null;
-      }
-    })();
-    return dailyContentWakePending;
-  }
-
   async function checkPackagesOnDemand(scopes=[],{wake=true}={}){
     if(document.hidden)return false;
     const wanted=[...new Set(
@@ -6334,9 +6235,8 @@ html,body,main,.rows,.rows > *,.sourcebar,.source-scroll,
     lastPackageDemandAt=now;
 
     packageDemandPending=(async()=>{
-      // Normal packages are woken once by the visible daily visit, not by
-      // every tab click/focus. Those read only manifest hashes. LIVE remains
-      // on its separate explicit visible-demand wake/lease.
+      // The daily clock wakes normal packages; browser tab/focus reads
+      // only manifest hashes. LIVE retains explicit visible-demand wake/lease.
       const due=wanted.filter(scope=>scope==="live"&&packageWakeDue(scope,now));
 
       // Browser focus/visibility may happen many times. Manifest checks stay
@@ -6357,9 +6257,6 @@ html,body,main,.rows,.rows > *,.sourcebar,.source-scroll,
 
   function resumeVisibleDemand(reason="resume"){
     if(document.hidden||feedMode!=="package")return false;
-    if(!startupDailyWakePending&&dailyContentRows.length){
-      void wakeDailyContentOnVisibleVisit(dailyContentRows);
-    }
     if(activePackageScope==="live"){
       const provider=activeLiveProvider();
       void refreshUnifiedLiveInBackground({
@@ -6370,9 +6267,7 @@ html,body,main,.rows,.rows > *,.sourcebar,.source-scroll,
       scheduleLiveBackgroundRefresh();
       return true;
     }
-    void checkPackagesOnDemand([activePackageScope],{
-      wake:!acceptedVisitSignature&&!dailyContentWakePending
-    });
+    void checkPackagesOnDemand([activePackageScope],{wake:false});
     return true;
   }
 
@@ -8667,20 +8562,16 @@ html,body,main,.rows,.rows > *,.sourcebar,.source-scroll,
       await showPackageScope(activePackageScope);
     }
 
-    // Restore old packages first. One visible opening requests one bounded
-    // server-owned refresh batch for all enabled normal scopes.
-    // Server handles lease and bounded pending scopes, with no LIVE discovery.
+    // Restore old packages first. The daily clock calls the existing refresh
+    // API; startup only checks the prepared manifest and visible package.
     prefetchPackages([activePackageScope]);
-    dailyContentRows=rows;
     startupDailyWakePending=false;
     // Manifest is now known. Repair only visible missing channel logos from
     // the shared directory before making any bounded upstream profile calls.
     hydrateVisibleMissingAvatars(document.getElementById("rows"));
     setTimeout(()=>{
       if(document.hidden||feedMode!=="package")return;
-      void wakeDailyContentOnVisibleVisit(dailyContentRows).then(accepted=>{
-        if(!accepted)void checkPackagesOnDemand([activePackageScope]);
-      });
+      if(activePackageScope!=="live")void checkPackagesOnDemand([activePackageScope],{wake:false});
     },0);
     return rows;
   }

@@ -30,7 +30,8 @@ assert.deepEqual(played,['second']);
 c.autoplayNext=false;
 assert.equal(vm.runInContext('playNextFeedVideo()',c),false,'saved disabled setting respected');
 assert.deepEqual(played,['second']);
-assert(html.includes('function wakeDailyContentOnVisibleVisit(rows=[])'),'existing daily wake retained');
+assert(!html.includes('function wakeDailyContentOnVisibleVisit('),'scheduled normal feed has no browser daily wake');
+assert(html.includes('void checkPackagesOnDemand([scope],{wake:false})'),'normal tabs retain manifest/cache reads');
 // One proportional queue rule: desktop player stays LEFT while every next
 // video row consumes the FULL remaining grid width. One column is minimum;
 // the column count may exceed three on wide desktop screens.
