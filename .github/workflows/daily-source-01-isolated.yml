@@ -1,0 +1,35 @@
+name: DAILY-SOURCE-01 isolated PostgreSQL
+on:
+  pull_request:
+    paths:
+      - 'drafts/daily-source-01/**'
+      - 'supabase/functions/yt1988-refresh/daily-source-policy.mjs'
+      - 'tests/daily-source-policy.test.mjs'
+      - '.github/workflows/daily-source-01-isolated.yml'
+permissions:
+  contents: read
+concurrency:
+  group: daily-source-01-isolated-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  postgres-fixture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      pg:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: disposable_fixture_only
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pure policy fixtures
+        run: node tests/daily-source-policy.test.mjs
+      - name: PostgreSQL queue and two-session race
+        env:
+          DAILY_TEST_CONTAINER: ${{ job.services.pg.id }}
+        run: bash drafts/daily-source-01/atomic-queue.race.sh
