@@ -1,0 +1,24 @@
+# DAILY-SOURCE-01 — draft, not deployed (2026-11-30)
+ 
+User-approved direction: once daily 05:00 Asia/Ho_Chi_Minh; update all enabled non-LIVE source groups without web/PWA; keep LIVE strictly demand-only. Supabase 1988 is the sole scheduled owner. This proposal supersedes the normal first-visible-visit wake only after verified backend rollout; do not merge/deploy this draft before access and integration gates.
+
+## Evidence
+- CURRENT_WORK.md YT-266: backend day gate not deployed as of 2026-11-08.
+- 2026-11-30: connector list_projects contains only chat-bh-get; list_edge_functions for 1988 denied. No production SQL, API calls or credentials used.
+- Current refresh index.ts: MAX_SCOPES_PER_RUN=2, MAX_CHANNEL_FETCHES_PER_RUN=12, concurrency=3; cache due gate uses minutes; internal empty request may include LIVE; pending follow-up only carries scopes. Existing package fallback must not be treated as proof of a real channel attempt. Shared cache checked_at can also be changed by verification.
+
+## Draft policy
+Pure daily-source-policy.mjs consumes canonical effective membership (selected minus blocked according to existing scope contract), enabled scopes and persisted attempt days, emits stable unique channel IDs and scope memberships. It is not wired into runtime. Fixture test: node tests/daily-source-policy.test.mjs. 11/11 fixtures executed against equivalent function source during preparation. CI and DB tests not yet verified.
+
+## Integration gates (all pending)
+1. Read-only production preflight on correct project: actual enabled scopes, selected/blocked unique counts, cron jobs (do not display command secrets), queue/lease RPC definitions, package/cache timestamps, actual function version, resource usage. Confirm timezone and available extensions; stop on quota thresholds.
+2. Implement durable atomic per-profile/day/channel attempt claim and bounded batch continuation in canonical DB with least privilege; distinct scheduled cycle, attempt status, last successful snapshot, scope completion. Never infer attempt from synthetic fallback or metadata-only touches. Same-day duplicate triggers cannot start another scan. Failed channel retains snapshot, no uncontrolled retry; an ambiguous crash is recorded as degraded, never falsely successful. Keep retention bounded. A complete cycle can span existing 12-channel/2-scope batches; max concurrency 3 and finite total work; explicit day/cycle identity survives continuations, including midnight and lease conflict. Preserve explicit source mutation targeted flow; do not reset daily claims for existing channels.
+3. Authenticate scheduled wake server-side with secure Vault-backed credentials; reject browser spoofing; discover latest/week/enabled hashtags from canonical data; never LIVE. Respect enabled config and existing canonical source exclusions. Verify queue persistence and lease fencing; never chain indefinitely. Protect existing LIVE demand path and retention job.
+4. Finish all scopes from shared per-channel cache, keep last-known-good on upstream failure or incomplete coverage, atomically publish complete scope packages, hash unchanged => no payload churn. Distinguish successful empty feed from failure. Record compact daily summary: cycle, selected unique count, attempted/succeeded/failed, scope complete/degraded, request counts and bytes, no per-channel success logs or media binary.
+5. Only after fixture/staging tests and baseline resource verification: activate exactly one Supabase cron job named yt1988-daily-source-01, 05:00 VN (22:00 UTC previous day if cron timezone UTC), secure pg_net call; existing cleanup unchanged. No GitHub/Cloudflare/ChatGPT duplicate scheduler. No new paid service. If free-tier headroom insufficient, stop for review.
+6. After verifying scheduled run with no browser and successful manifest/hash reads, retire browser daily_open wake for normal non-LIVE scopes in coordinated release. Source edits remain targeted; user search/channel/video explicit actions remain intact. LIVE on-demand, no Cloudflare cron.
+7. Acceptance: duplicate same-day wake, overlap across latest/week/hashtags, disabled/blocked source, >12 channels/>2 scopes, lease collision with LIVE, midnight rollover, upstream timeout/partial/empty, lost continuation, unchanged hash, closed web from start through completion, next open Web/PWA cache-first. Record real counts, egress, logs and DB before/after, cron count, actual status. No PASS until measured.
+8. Rollback: disable only new cron, revert scheduler gate/backend and browser owner switch together, retain existing data and last-good packages. Update architecture/guardrails/CURRENT_WORK/NHAT_KY and 1988 operations Sheet before marking deployed.
+
+## Scope of this draft
+Only pure planning helper, fixture test and this implementation contract. No actual job, database migration, production function, HTML/SW change, source mutation or cost change.
