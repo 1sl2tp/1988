@@ -11,11 +11,11 @@ concurrency:
 jobs:
   wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 4
+    timeout-minutes: 17
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Wake existing non-LIVE package API once
+      - name: Coordinate bounded non-LIVE API batches
         run: node scripts/wake-daily-packages.cjs
