@@ -1,0 +1,21 @@
+name: Wake 1988 daily packages
+on:
+  schedule:
+    # 22:00 UTC = 05:00 the next day in Vietnam. One scheduled wake only.
+    - cron: '0 22 * * *'
+permissions:
+  contents: read
+concurrency:
+  group: yt1988-daily-wake
+  cancel-in-progress: false
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Wake existing non-LIVE package API once
+        run: node scripts/wake-daily-packages.cjs
